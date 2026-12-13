@@ -57,6 +57,75 @@ The fork keeps upstream's backend despite the extra CPU cost in these
 scenes. To check a future change, measure boot time and scene CPU along
 with throughput and run native/browser lockstep on the same firmware.
 
+### Uncapped phone benchmarks and boot timing
+
+The 62.5 FPS limit hides work the emulator can do between frames.
+For the comparison below, A is `99ac15f5ab` with web `c5855a4` and B
+is `5098e6c105` with web `f2825f3`. Each ran with its own board
+archive in Chromium 153.0.8010.12 on Linux x86-64 (Ryzen 9 5950X).
+Each result averages two pairs. Each browser had two physical cores
+including their SMT siblings. Four pairs ran concurrently, reversing
+the launch order and CPU assignment within each pair for the second
+trial. Percentages average the two within-pair changes.
+
+#### Cold boot with normal pacing
+
+The first column of times measures the wall time from the first guest
+instruction to 10 seconds on the guest clock. The idle measurement
+starts at the page's Start action. Smaller values are better for both.
+
+| Device | A to 10 s | B to 10 s | Change | A to idle | B to idle |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| EL71 | 15.405 s | 19.135 s | +24.2% | 25.60 s | 36.10 s |
+| S75 | 13.600 s | 17.450 s | +28.3% | 24.05 s | 24.60 s |
+
+The S75 caught up before idle, so its similar total boot time hides
+a slower initial burst. These runs used unmodified engines with
+`node tools/bench/bootbench.mjs PHONE dist --runs 1 --after 0`.
+Build configuration ran in the background during the boot tests.
+
+#### Uncapped throughput
+
+For each revision, build a separate benchmark engine with that revision's
+`tools/perf/freerun.diff`. Set `SCENEBENCH_AT_MEASURE` to
+`window.__qemu._wasm_free_run(1)` and run
+`node tools/bench/scenebench.mjs SCENE dist-free --runs 1 --measure 24`
+with `PORT` pointing to the corresponding page. Use default desktop
+Chromium flags. Keep normal pacing until the benchmark reaches the app.
+
+The speed columns show guest seconds per wall second. Higher is faster.
+FPS counts emulated framebuffer updates per wall second. The two
+Stopwatch control pairs run B against itself.
+
+| Scene | A speed | B speed | Change | A FPS | B FPS |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| EL71 Stopwatch | 1.95× | 1.23× | -36.7% | 121.6 | 77.1 |
+| S75 Tower Bloxx | 1.42× | 0.90× | -36.8% | 84.75 | 52.2 |
+| S75 Bobby Carrot | 2.07× | 1.40× | -32.5% | 60.3 | 40.65 |
+| SL65 video | 5.82× | 2.56× | -56.0% | 26.05 | 27.7 |
+| EL71 music | 2.42× | 2.64× | +8.9% | 9.15 | 8.85 |
+| Stopwatch control (B/B) | 0.92× | 1.00× | +7.8% | 57.75 | 62.25 |
+
+The same-build control differed by 5.0% and 10.6% across pairs.
+The 8.9% music gain is within that spread. The losses on Stopwatch
+and both games were larger in each pair. The control ran in a separate
+batch, so its absolute speed reflects different host load.
+
+Stopwatch held 62.5 FPS in both separate paced runs. Uncapped, the new
+build had less headroom. Tower Bloxx fell below real time in both
+updated runs. Each had two audio underruns (348 and 363 ms of silence
+in total per run), compared with none on A. The game receives a key
+every 1.5 wall seconds, so game states can differ at different speeds.
+
+In the SL65 video run, the new build drew 6.3% more frames per
+wall second while advancing the guest clock more slowly. The player
+loops and the audio device still consumes at host speed. Guest time
+alone cannot measure smooth playback. Use the paced results for normal playback.
+
+Use these as comparisons of the complete revisions. The measurements
+cannot isolate the cost of any one upstream change. The desktop host
+was shared, and two pairs per workload give limited precision.
+
 ## Earlier measurements and methodology
 
 The remaining sections describe the November fork. See the
