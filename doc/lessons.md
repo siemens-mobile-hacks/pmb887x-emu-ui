@@ -58,6 +58,10 @@ Current methods and numbers are in [performance.md](web/performance.md).
 - **Keep the rewind.** Use upstream's `io_limit` to limit later blocks
   at the access. Refund the unexecuted part of a block in the page's
   instruction count too. Lockstep samples one instruction at a time.
+- **Test tight loops and cold starts separately.** Counting block entries
+  misses a loop that runs entirely inside one block. Compile blocks with
+  backward branches before their first execution. Check the quick CPU
+  suite and the uncapped games whenever the tiering policy changes.
 - **A 32-bit TCG value has no defined upper half in its host register.**
   With `TCG_TARGET_HAS_extr_i64_i32` 0, `extrl_i64_i32` is a move and the
   I32 temp may simply take over the i64 temp's register. A backend

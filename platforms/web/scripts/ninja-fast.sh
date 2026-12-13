@@ -40,7 +40,8 @@ cd "$BUILD_DIR"
 # still passes every gate.  Checked before the build and again after it,
 # because the regeneration happens inside the ninja run.
 check_link_args() {
-  if ! grep -q '^wasm64_32bit_address_limit = true$' meson-private/cmd_line.txt ||
+  if ! grep -q -- '-sGLOBAL_BASE=262144' build.ninja ||
+     ! grep -q '^wasm64_32bit_address_limit = true$' meson-private/cmd_line.txt ||
      ! grep -q -- '-sASYNCIFY_IMPORTS=coroutine_wasm_unwind' build.ninja; then
     echo "ninja-fast: run platforms/web/scripts/build-qemu-wasm64.sh to update the Wasm configuration" >&2
     exit 1

@@ -37,7 +37,7 @@ At the top, what holds for every platform:
 | Doc | What it covers |
 |---|---|
 | [performance.md](web/performance.md) | **Where the perf work stands**: target and binding rules, the timing model, scenebench scenes, the paired free-run A/B and the boot A/B, profiling, lockstep and checkers, the cost model, closed ideas, open issues, history since the DSP LLE |
-| [wasm-fast-paths.md](web/wasm-fast-paths.md) | Historical inventory of speed changes before the December upstream merge |
+| [wasm-fast-paths.md](web/wasm-fast-paths.md) | Current decisions and historical inventory of browser optimizations |
 | [diagnostics.md](web/diagnostics.md) | **The tooling**: page URL params, the environment variables qemu reads, wasm exports, which script does what, native trace runs |
 | [gsm-network.md](web/gsm-network.md) | The optional GSM network: qemu's built-in cell in the page, where it runs and what it costs, which boards get it, what is not supported |
 | [gsm-relay.md](web/gsm-relay.md) | SMS, USSD and calls for the cell: `gsm-bts relay=`, the relay server behind it, and the page's online network between pages |
@@ -72,7 +72,9 @@ smh/master ──► ui ──────────────────�
   AArch32 branch address wraparound and USB object deletion.
 - **Browser code** on `wasm-browser-port` adds the wasm display transport,
   card assist, microphone, relay, `ms-state`, clock options and test hooks.
-  Both branches use upstream's wasm64 backend and coroutine support.
+  Both branches use upstream coroutine support. The browser retains its
+  optimized wasm64 backend and ARM fast paths. The [benchmark report](web/performance.md)
+  compares them with the upstream backend on the same games.
 - **The gitlink is the pin.** Builds take a submodule as checked out and warn when it is off its gitlink; a release (`build-release.sh`, the desktop's `pack`, Android's `apk` and `release`) takes the gitlink only. A bump's reason goes in its commit message: `git log -- qemu-wasm qemu-native bsp`. The bumps before 2026-11-30 were logged in `doc/version-pins.md`, since removed: `git log -p --diff-filter=D -- doc/version-pins.md`.
 - **Merge order:** smh/master is merged into `ui`, then `ui` into `wasm-browser-port` (a merge, never a rebase: old gitlinks must stay reachable). A change that belongs on `ui` is made there first. Both gitlinks and `bsp` move together, in one commit: the board data must suit both qemus (bsp `e0a5937` boots only on smh/master `96ef1208ad` or later).
 - **A bump:** check the new revision out in the submodule, rebuild, and commit the gitlink. `node tests/run.mjs` boots s75/el71/c81/ke800/ke970 natively before and after (`--label` names each side), and `scripts/gate.sh keep` is the browser side. qemu's generated tables in `hw/arm/pmb887x/gen/` (pad names) must match the bsp: regenerate them with the bsp's `tools/qemu.sh` and compare.

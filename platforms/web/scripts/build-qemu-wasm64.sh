@@ -68,7 +68,7 @@ bash platforms/web/scripts/check-wasm-eh.sh "$BUILD_DIR"
 
 # QEMU derives ASYNCIFY_ONLY from coroutine annotations in the linked
 # probe. Keep its unwind import, plus the runtime exports the page uses.
-LA="['-O3','-pthread','--emit-symbol-map','-sASYNCIFY=1','-sPROXY_TO_PTHREAD=1','-sFORCE_FILESYSTEM','-sALLOW_TABLE_GROWTH','-sTOTAL_MEMORY=2GB','-sWASM_BIGINT','-sEXPORT_ES6=1','-sASYNCIFY_IMPORTS=coroutine_wasm_unwind','-sEXPORTED_RUNTIME_METHODS=addFunction,removeFunction,TTY,FS,ENV,HEAPU8','-sEXIT_RUNTIME=1']"
+LA="['-O3','-pthread','-sGLOBAL_BASE=262144','--emit-symbol-map','-sASYNCIFY=1','-sPROXY_TO_PTHREAD=1','-sFORCE_FILESYSTEM','-sALLOW_TABLE_GROWTH','-sTOTAL_MEMORY=2GB','-sWASM_BIGINT','-sEXPORT_ES6=1','-sASYNCIFY_IMPORTS=coroutine_wasm_unwind','-sEXPORTED_RUNTIME_METHODS=addFunction,removeFunction,TTY,FS,ENV,HEAPU8','-sEXIT_RUNTIME=1']"
 # qom_cast_debug: OBJECT_CHECK() casts assert the QOM type on every call —
 # the display path (lcd_transfer, the LCD/SSI pin handlers) does that per
 # FIFO word (~1.6 % of the vCPU in a redrawing J2ME app); a release build

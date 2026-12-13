@@ -1,9 +1,21 @@
 # WASM port fast paths in the QEMU fork
 
-This is a historical inventory from before the merge of `8d09f959fd`.
-The current fork uses the upstream wasm64 backend and many of these
-patches have been removed. See [the merge measurements](performance.md)
-and run `git -C qemu-wasm diff 8d09f959fd HEAD` for the remaining changes.
+## Decisions after merging `8d09f959fd`
+
+The tables below describe the November implementation. Use
+`git -C qemu-wasm diff 8d09f959fd HEAD` for the current patch set and
+[the measurements](performance.md) for the comparisons.
+
+| Area | Current browser branch |
+| --- | --- |
+| Compiler and ARM | Keep the interpreter, batch compiler, inline caches, ARM superblocks, loop shortcuts, fill and blit helpers, and low memory layout. Compile internal loops immediately. |
+| MMIO and memory | Keep cached dispatch, lazy BQL release and targeted invalidation. Use upstream block limits, RAM write guards and deferred timer synchronization. |
+| Display | Use upstream DMA streams and timer horizons. Retain the byte path through SSI, shift-based display mux, LCD queue and row writes. |
+| DSP and audio | Keep the specialized kernels and bus optimizations. Use upstream divider caching and endpoint class caching. |
+| Clock | Use upstream budget renewal and clock synchronization. Retain browser pacing options and deterministic execution. |
+| Platform | Use upstream coroutine handling, flash writeback and sleep clock fix. Keep card assist. |
+
+## Historical inventory
 
 - **Upstream reference:** `smh/master` (siemens-mobile-hacks/qemu-pmb887x),
   merged up to `0539060008` by merge `47d1ff26aa` (2026-11-12). To see a

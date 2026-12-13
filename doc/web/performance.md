@@ -1,6 +1,121 @@
 # Performance
 
-## December 2026 upstream merge
+## December follow-up on browser performance
+
+The browser pin `92394f3667` includes `ui` at `9458f038c8` and
+PMB887x `8d09f959fd`. It keeps the optimized compiler and the ARM,
+memory, LCD and DSP fast paths listed in [the inventory](wasm-fast-paths.md).
+The native UI branch needs none of the browser compiler changes.
+The production Wasm binary is 12,395,499 bytes. Relative to its upstream
+base the fork now changes 155 files and adds 21,831 lines, down from
+169 files and 24,562 added lines before the update.
+
+### What made a difference
+
+Chromium CPU profiles of the first merge showed generated blocks
+accounting for about three quarters of vCPU samples in Stopwatch and
+Tower Bloxx. Changing the upstream compilation threshold from 1,500
+to 64 by itself changed Stopwatch by +0.2% and Tower Bloxx by −1.4%. Restoring the browser compiler together with
+its translation, memory and cache optimizations raised uncapped
+Stopwatch throughput by 31% and Tower Bloxx by 50% in two paired
+runs each. These are gains over the first merge, measured as a group.
+The tests do not isolate every individual optimization.
+
+- The interpreter promoted blocks by entry count. A loop could spend
+  the entire test in a single entry. Compiling blocks with internal
+  backward branches immediately brought the quick CPU suite from
+  28.219 s in the restored build to 1.420 and 1.334 s in the trial.
+- The sleeping vCPU still woke for each hidden display burst. Using
+  the virtual timer cap lets upstream drain the bursts together up to
+  the first visible event. Bobby Carrot rose from 1.582× to 2.124× in
+  the four-way comparison. The original build reached 2.067×.
+- The plain display path now copies multiple reserved DMA bursts into
+  the byte queue, preserving individual bus deadlines. Two more pairs
+  gave +6.1% on Tower Bloxx and +0.05% on Stopwatch under load.
+- Replacing upstream DSP register passes with the previous compiler
+  passes gave 2.087× and 2.114× on Bobby Carrot. The upstream passes
+  gave 2.173× and 2.163×. Keep upstream's passes with the hand-tuned
+  kernels. The old sleep clock workaround also showed no clear gain.
+- Upstream's I/O limit replaces the separate browser barrier table.
+  Both MMIO paths synchronize deferred timers. Native and Wasm
+  lockstep now use matching page boundaries and omit speculative
+  fallthrough stalls in deterministic mode. A probe into flash can
+  fail during a ROMD mapping change on a backend that retranslates
+  the code. Normal timing still models the stalls.
+
+### Comparison against the original browser branch
+
+A is `99ac15f5ab` with the original board archive. B is `92394f3667`
+with the new archive. The same Linux x86-64 Chromium host, per-browser
+CPU assignment and launch order swaps described below were used.
+Each value averages two runs. Percentages average the two paired
+changes. Uncapped runs switch on `tools/perf/freerun.diff` at measurement
+time for 19 wall seconds plus any outstanding input action. The
+production binaries contain no free-run switch.
+
+| Scene | A guest/wall | B guest/wall | Change | A FPS | B FPS | A/B audio underruns |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| EL71 Stopwatch | 0.755× | 0.750× | -0.7% | 47.15 | 46.85 | 0/0 |
+| S75 Tower Bloxx | 0.674× | 0.752× | +11.6% | 42.05 | 41.20 | 0/2 |
+| S75 Bobby Carrot | 2.060× | 2.261× | +9.8% | 60.10 | 65.95 | 0/0 |
+| SL65 video | 7.316× | 7.796× | +6.8% | 31.35 | 30.55 | 1/1 |
+
+The updated browser missed the Tower Bloxx menu twice in the first
+loaded batch. We reran this scene on both builds. All four reruns
+reached the game. The two audio underruns came from a single updated
+run. In a lighter batch with the preceding compiler and display candidate,
+Tower Bloxx ran 6.0% slower than the original. Game state and host load
+make the direction uncertain. These samples do not show a reliable Tower Bloxx speedup.
+
+Audio underruns are totals across the two runs per build.
+The host was shared. Build jobs, boot checks and other benchmarks
+overlapped parts of the runs. The earlier same-build control varied
+by 5–11%. Small changes here cannot establish equivalence or a
+repeatable gain. The two games also accept input on a wall clock, so
+they can show different game states. Video advances through the
+clip at different rates and needs a paced playback check.
+
+At normal pacing SL65 video averaged 30.90 FPS on A and 31.35 FPS on B
+across two 21-second samples each. CPU averaged 1.042 and 0.999 cores.
+Each build had one audio underrun across its two runs. These are
+framebuffer updates, not a count of distinct decoded video frames.
+
+### Production cold boots
+
+The first interval starts at the first guest instruction and ends at
+10 guest seconds. Time to idle starts at the Start action. Lower is better.
+
+| Phone | A to 10 s | B to 10 s | A to idle | B to idle |
+| --- | ---: | ---: | ---: | ---: |
+| EL71 | 23.20 s | 23.70 s | 28.85 s | 29.00 s |
+| S75 | 19.70 s | 20.40 s | 28.10 s | 27.45 s |
+
+### CPU benchmark
+
+Five alternating quick-suite trials after the scene runs, in seconds.
+The first-merge benchmark build had the free-run control disabled.
+All checksums matched the native JIT (`bf3fd2a3`). The original browser
+median was 24.882 s in the previous test session.
+
+| Engine | Runs | Median |
+| --- | --- | ---: |
+| First merge | 1.808, 1.958, 1.876, 1.996, 2.085 | 1.958 |
+| Production | 1.426, 1.419, 1.323, 1.248, 1.250 | 1.323 |
+
+### Validation
+
+The deployed build passed all 1,312 instruction cases, five browser
+boot checks and the S75 card eject, insert, swap, unmount and remount
+sequence. The native reference passed five boot checks. S75 and EL71
+matched at all 16 register checkpoints and both SRAM and SDRAM checks
+per phone over 16,777,216 instructions each, with identical serial
+output. This checks deterministic execution through early boot only.
+
+No Android device was measured. The browser keeps the low-address
+CPU and DSP layout used on arm64 hosts. Desktop results cannot
+establish its value on those devices.
+
+## First December merge candidate (superseded)
 
 The comparison starts at `99ac15f5ab` on PMB887x `96ef1208ad`.
 The updated browser branch `5098e6c105` includes `ui` and PMB887x
@@ -53,8 +168,7 @@ advanced at 1.000× and 0.992× respectively. Each scene has one sample
 per build on a shared host. Treat these as signals for further profiling.
 No Android hardware was measured.
 
-The fork keeps upstream's backend despite the extra CPU cost in these
-scenes. To check a future change, measure boot time and scene CPU along
+The extra CPU cost in these scenes prompted the follow-up above. To check a future change, measure boot time and scene CPU along
 with throughput and run native/browser lockstep on the same firmware.
 
 ### Uncapped phone benchmarks and boot timing

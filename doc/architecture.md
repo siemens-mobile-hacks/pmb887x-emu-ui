@@ -40,9 +40,12 @@ The Siemens/LG phone emulator runs entirely in the browser. Repo layout:
 `qemu-system-arm` (arm-softmmu) is compiled to WebAssembly (wasm64 with
 `-sMEMORY64=2`, pthreads, Asyncify) and driven from a page.
 
-- `site/dist/` serves the engine. Upstream's wasm64 TCG backend
+- `site/dist/` serves the engine. The browser's wasm64 TCG backend
   (`tcg/wasm64/`) compiles translation blocks in batches and chains them
-  with tail calls. Use the native build as the lockstep reference.
+  with tail calls. Cold blocks can execute in the interpreter. A block
+  with an internal back edge goes directly to the compiler because
+  repeated iterations need not reenter the block.
+  Use the native build as the lockstep reference.
 - `site/dist/` — where `boards.tar`, the Siemens key module and the
   suite images (`tcgisa.bin`, `tcgbench.bin`) are served from, whatever
   `?dist=` selects.
@@ -65,7 +68,9 @@ The Siemens/LG phone emulator runs entirely in the browser. Repo layout:
    `platforms/web/scripts/build-qemu-wasm64.sh`: configure like qemu's CI wasm64
    job (`--static --cpu=wasm64 --target-list=arm-softmmu
    --with-coroutine=wasm --enable-wasm64-32bit-address-limit`) in
-   `build/qemu-wasm64`. Link at `-O3` with the generated Asyncify list
+   `build/qemu-wasm64`. Link at `-O3` with `-sGLOBAL_BASE=262144` to leave room
+   for CPU and DSP state below the static data (see `include/qemu/w64-low.h`).
+   Use the generated Asyncify list
    (`qemu-system-arm.asyncify-only`) and
    `qom_cast_debug=false`, and deploy atomically (tmp+rename) to
    `site/dist/`, symbol map included, plus `qemu-source.txt`: the
@@ -131,7 +136,13 @@ the authoritative list; in outline:
   (`include/qemu/futex.h`, `util/qemu-thread-posix.c`), the main loop's
   futex wait (`util/main-loop.c`), event notifiers without eventfd
   syscalls. Upstream handles coroutine switches and flash writeback.
-- **MMIO** uses upstream's `io_limit` mechanism in browser runs even
+- **ARM translation** retains the browser's superblocks, cross-page
+  call inlining and specialized fill and blit loops in
+  `target/arm/tcg/translate-w64.c.inc`. Inlined calls wrap addresses to
+  32 bits, including branches below address zero on KE800.
+- **MMIO** caches device dispatch in the TLB. Both cached and ordinary
+  reads catch up deferred timers, and writes revoke their horizons.
+  The translator uses upstream's `io_limit` mechanism in browser runs even
   when vCPU timers are off. A rewind also refunds skipped instructions
   in the page's progress counter.
 - **Clock options:** the default clock is upstream's TCG `vcpu-timers`.
@@ -146,6 +157,9 @@ the authoritative list; in outline:
   The fork retains specialized P1 kernels and batches bus operations.
 - **Lockstep** uses `target/arm/tcg/wasm-lockstep.c.inc` to sample
   single-instruction ARM blocks for `tools/checks/lockstep-wasm.mjs`.
+  On ARM926 it uses the native 1 KiB page size so a Thumb-1 BL
+  spanning a page boundary counts as two instructions in both builds.
+  Normal browser execution keeps the 4 KiB optimization.
 
 #### Fork features (not upstream's, kept on purpose)
 
