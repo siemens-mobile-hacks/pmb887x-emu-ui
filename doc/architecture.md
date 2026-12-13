@@ -40,17 +40,9 @@ The Siemens/LG phone emulator runs entirely in the browser. Repo layout:
 `qemu-system-arm` (arm-softmmu) is compiled to WebAssembly (wasm64 with
 `-sMEMORY64=2`, pthreads, Asyncify) and driven from a page.
 
-- `site/dist/` — the engine, built around the **wasm64 TCG backend**
-  (`tcg/wasm64/`). A new TB runs in an interpreter tier for its first 64
-  entries (`tcg/wasm64/w64-interp.c`), then the batch of TBs staged so far
-  is compiled into one wasm module. TBs chain by tail calls through a
-  shared funcref table, with an inline TLB probe and inline TB accounting.
-  The ARM translator builds superblocks on wasm64: a TB carries on past
-  conditional branches, loops back to its own start, absorbs short forward
-  branches and inlines direct calls
-  ([wasm-fast-paths.md](web/wasm-fast-paths.md), A3). ~12 MB wasm, ~4 MB
-  gzip'd. There is no second wasm engine: the oracle for JIT-only failures
-  is the native build (lockstep).
+- `site/dist/` serves the engine. Upstream's wasm64 TCG backend
+  (`tcg/wasm64/`) compiles translation blocks in batches and chains them
+  with tail calls. Use the native build as the lockstep reference.
 - `site/dist/` — where `boards.tar`, the Siemens key module and the
   suite images (`tcgisa.bin`, `tcgbench.bin`) are served from, whatever
   `?dist=` selects.
@@ -72,8 +64,9 @@ The Siemens/LG phone emulator runs entirely in the browser. Repo layout:
    (`scripts/build-recalc-wasm.sh`), then runs
    `platforms/web/scripts/build-qemu-wasm64.sh`: configure like qemu's CI wasm64
    job (`--static --cpu=wasm64 --target-list=arm-softmmu
-   --with-coroutine=wasm`) in `build/qemu-wasm64`, link at `-O3` with the
-   Asyncify onlylist (`configs/meson/asyncify-only.txt`) and
+   --with-coroutine=wasm --enable-wasm64-32bit-address-limit`) in
+   `build/qemu-wasm64`. Link at `-O3` with the generated Asyncify list
+   (`qemu-system-arm.asyncify-only`) and
    `qom_cast_debug=false`, and deploy atomically (tmp+rename) to
    `site/dist/`, symbol map included, plus `qemu-source.txt`: the
    identity of the qemu source the dist was built from
@@ -96,9 +89,6 @@ All qemu changes are commits on the submodule branch, on top of upstream
 regularly. The `qemu-wasm/` gitlink pins the tip. `git -C qemu-wasm diff <upstream>` is
 the authoritative list; in outline:
 
-- **The wasm64 TCG backend** (`tcg/wasm64/` plus its hooks in `tcg/` and
-  `accel/tcg/`): batched modules, the interpreter tier, tail-call
-  chaining, eviction. `--enable-tcg-interpreter` is not used.
 - **The page's display: `ui/page.c`, the core, and `ui/page-wasm.c`, its
   wasm transport** (`-display wasm`, compiled only for
   `host_os == 'emscripten'`; the fork's features through `ui/page-fork.c`):
@@ -140,12 +130,10 @@ the authoritative list; in outline:
 - **Emscripten threading:** futex-based `QemuCond`/`QemuEvent`
   (`include/qemu/futex.h`, `util/qemu-thread-posix.c`), the main loop's
   futex wait (`util/main-loop.c`), event notifiers without eventfd
-  syscalls, `util/coroutine-wasm.c` with the vCPU thread barred from
-  coroutine switches, and the bottom half that starts the CFI flash
-  writeback. Why each exists: [lessons.md](lessons.md), Emscripten
-  runtime.
-- **io barriers:** a PC that needed an io_recompile is retranslated as a
-  single-instruction TB ([lessons.md](lessons.md), Mid-TB MMIO).
+  syscalls. Upstream handles coroutine switches and flash writeback.
+- **MMIO** uses upstream's `io_limit` mechanism in browser runs even
+  when vCPU timers are off. A rewind also refunds skipped instructions
+  in the page's progress counter.
 - **Clock options:** the default clock is upstream's TCG `vcpu-timers`.
   The fork adds `vcpu-timers-bank` (lag caught up during the boot, page
   `?bank=`) and `vcpu-timers-idle-lead` (an idle guest's timers run in
@@ -154,11 +142,10 @@ the authoritative list; in outline:
   lockstep; a fork feature, below). `cross-page-links` is
   upstream's option, on in the page's default accel
   ([performance.md](web/performance.md), Timing model).
-- **Speed-only changes** in accel/tcg, cputlb, memory, the ARM translator,
-  the pmb887x devices, the DSP translator and the timers: every one is
-  listed in [wasm-fast-paths.md](web/wasm-fast-paths.md).
-- **The lockstep fold** (`W64_LOCKSTEP*`), the b-side of
-  `tools/checks/lockstep-wasm.mjs`.
+- **DSP** uses upstream register forwarding and dead store elimination.
+  The fork retains specialized P1 kernels and batches bus operations.
+- **Lockstep** uses `target/arm/tcg/wasm-lockstep.c.inc` to sample
+  single-instruction ARM blocks for `tools/checks/lockstep-wasm.mjs`.
 
 #### Fork features (not upstream's, kept on purpose)
 
@@ -187,10 +174,7 @@ through the `wasm_*` exports of `ui/page-wasm.c` on wasm, and through
 DSP: the Teak DSP is emulated low-level by upstream. The mask ROM and the
 code the ARM downloads run through the DSP's own TCG front end
 (`hw/arm/pmb887x/dsp/tcg.c`) on the wasm64 backend, synchronously on the
-vCPU thread, from inside the ARM device access that needs them. That
-nesting is why `tcg_qemu_tb_exec` on wasm64 is re-entrant (a call frame
-per nesting depth, and interpreter records freed only once no run on the
-thread is using them).
+vCPU thread, from inside the ARM device access that needs them.
 
 ### Sound
 

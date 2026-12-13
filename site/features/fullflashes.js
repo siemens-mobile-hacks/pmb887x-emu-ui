@@ -34,6 +34,7 @@ export const SIDE_CAR_RE = /\.cfi-[a-z0-9]+$/i;
 // bsp/lib/data/board); C70 has neither a board nor a sourced stand-in.
 const DEVICE_RULES = [
   ["KE800", "lg-ke800"], ["KE970", "lg-ke970"],
+  ["EL71_32M", "siemens-el71_32m"], ["EL71 (32 MIB RAM, 128 MIB FLASH)", "siemens-el71_32m"],
   ["EL71", "siemens-el71"], ["E71", "siemens-e71"], ["C81", "siemens-c81"],
   ["S75", "siemens-s75"], ["S65", "siemens-s65"],
   // the SK65 with Russian keycaps (bsp e0a5937), a board of its own
@@ -96,7 +97,7 @@ const MODEL_VARIANTS = [
 export function inferDevice(filename, { whole = false } = {}) {
   const up = filename.toUpperCase();
   for (const [pat, dev] of DEVICE_RULES) {
-    if (whole ? new RegExp(`(?<![A-Z0-9])${pat}(?![0-9])`).test(up) : up.includes(pat)) return dev;
+    if (whole ? new RegExp(`(?<![A-Z0-9])${pat.replace(/[()]/g, "\\$&")}(?![0-9])`).test(up) : up.includes(pat)) return dev;
   }
   return null;
 }

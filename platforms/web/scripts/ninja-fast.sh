@@ -40,17 +40,15 @@ cd "$BUILD_DIR"
 # still passes every gate.  Checked before the build and again after it,
 # because the regeneration happens inside the ninja run.
 check_link_args() {
+  if ! grep -q '^wasm64_32bit_address_limit = true$' meson-private/cmd_line.txt ||
+     ! grep -q -- '-sASYNCIFY_IMPORTS=coroutine_wasm_unwind' build.ninja; then
+    echo "ninja-fast: run platforms/web/scripts/build-qemu-wasm64.sh to update the Wasm configuration" >&2
+    exit 1
+  fi
   if ! awk '/^build qemu-system-arm.js: /{f=1} f&&/LINK_ARGS/{print; exit}' build.ninja |
        grep -q -- "-O3"; then
     echo "ninja-fast: build.ninja lost the -O3 link args (meson regenerated);" \
          "run platforms/web/scripts/build-qemu-wasm64.sh to reapply them" >&2
-    exit 1
-  fi
-  # a link without it works, with the CPU state in the heap: slower on arm64 only
-  if ! awk '/^build qemu-system-arm.js: /{f=1} f&&/LINK_ARGS/{print; exit}' build.ninja |
-       grep -q -- "-sGLOBAL_BASE="; then
-    echo "ninja-fast: build.ninja has no -sGLOBAL_BASE link arg (qemu-wasm/include/qemu/w64-low.h);" \
-         "run platforms/web/scripts/build-qemu-wasm64.sh to apply it" >&2
     exit 1
   fi
 }

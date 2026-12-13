@@ -13,6 +13,8 @@ const RECALC = new URL("../../site/dist/siemens-recalc.js", import.meta.url);
 test("inferDevice: substring rules, longer tokens first", () => {
   assert.equal(inferDevice("KE800-v11b.bin"), "lg-ke800");
   assert.equal(inferDevice("rr_ff_el71_stock.bin"), "siemens-el71");
+  assert.equal(inferDevice("siemens-el71_32m.bin", { whole: true }), "siemens-el71_32m");
+  assert.equal(inferDevice("EL71 (32 MiB RAM, 128 MiB flash)", { whole: true }), "siemens-el71_32m");
   assert.equal(inferDevice("E71_v45.bin"), "siemens-e71");
   assert.equal(inferDevice("cl61a.bin"), "siemens-cl61a");
   assert.equal(inferDevice("CL61.bin"), "siemens-cl61");
@@ -46,13 +48,12 @@ test("variantFor: exact model names only, rebadges flagged inexact", () => {
 // Every bsp board with a model of its own has a filename rule, unless
 // MODEL_VARIANTS runs that model on another board (S66 on the S65's, the
 // owner's choice): a board the rules miss is found by the image only. The
-// bare chip boards name no phone, and upstream's EL71 config calls itself
-// E71 (BOARD_NAME_FIXUPS in app.js).
+// bare chip boards name no phone.
 test("DEVICE_RULES: one rule per bsp phone board", { skip: !existsSync(BOARD_DIR) && "no bsp checkout" }, () => {
   const missed = [];
   for (const f of readdirSync(BOARD_DIR).filter((f) => f.endsWith(".toml"))) {
     const id = f.slice(0, -5);
-    if (/^(apoxi|generic)-|^siemens-pmb887[56]$/.test(id) || id === "siemens-el71") continue;
+    if (/^(apoxi|generic)-|^siemens-pmb887[56]$/.test(id)) continue;
     const model = readFileSync(new URL(f, BOARD_DIR), "utf8").match(/^model\s*=\s*"([^"]+)"/m)?.[1];
     if (variantFor(model ?? "")) continue;
     if (inferDevice(model ?? "") !== id) missed.push(`${id} (model ${model})`);

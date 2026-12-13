@@ -62,22 +62,12 @@ mcopy -i card.img@@1M new.txt ::Misc/            # any host-side change
 
 ## wasm
 
-- **Block I/O off the vCPU thread.** The upstream MCI calls the card from MMIO accesses and from its transfer timers,
-  both on the vCPU thread, and qemu's block layer runs coroutines, which the wasm build can only switch on the main
-  loop thread (`util/coroutine-wasm.c` aborts with "coroutine switch on the vCPU thread"). So `hw/sd/sd.c`'s
-  `sd_blk_io()` hands each block read or write, the eMMC RPMB frames included, to `hw/sd/sd-wasm.c`
-  (`sd_wasm_blk_io()`), which runs it as a one-shot BH on the main loop while the vCPU waits with the BQL released; the
-  card and its BlockBackend are held meanwhile, since the main loop may take the card out, and a card unbound during
-  the wait is let go from the main loop. A clock stop (VM stop, reset, quit) waiting for the vCPUs drops the BQL too,
-  so a transfer in flight can finish (`util/qemu-timer.c`). The guest sees the same synchronous access. Native builds call directly.
-- **`blk_is_inserted()` as well:** it always runs a coroutine, and sd.c asks it for every command and every data byte.
-  The answer is kept by the main loop where the medium changes (`sd_cardchange`, `sd_realize`), and the vCPU thread
-  reads that (`sd_get_inserted`). The test is the thread itself (`qemu_coroutine_current_thread_forbidden()`), not
-  `current_cpu`: the MCI's timers run on the vCPU thread with no CPU current.
-- **Asyncify.** The slot realizes the card when it binds its port, and `sd_realize`'s `blk_getlength` runs a
-  coroutine, so that path (`qdev_bus_port_bind`, `bus_port_connect`, `sd_*`) is in `configs/meson/asyncify-only.txt`,
-  with `wasm_card_bh`, `pmb887x_card_set_inserted` and the assist's held insert `cd_insert_bh`. Checked with
-  `tools/checks/cardcheck.mjs --costack` + `tools/probes/asyncify-audit.mjs` (2026-11-27: S75, EL71, nothing missing).
+Upstream now enters each coroutine on its own stack. The vCPU can call the
+block layer directly from MMIO and transfer timers. QEMU generates the
+Asyncify function list from coroutine annotations at link time. The page
+can detach a card before ejecting the drive, so `sd_cardchange` still
+checks for a parent bus before notifying it.
+
 - `tools/checks/cardcheck.mjs --card <image>` boots a phone with the card in the page and runs out, in, a quick out+in, the
   clean unmount and a remount, each to the state the firmware must reach.
 - `tools/checks/cardfoldercheck.mjs` runs folder mode (the folder picker answered with an origin-private folder): a file added

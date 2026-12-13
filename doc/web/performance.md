@@ -1,12 +1,71 @@
 # Performance
 
-Where the speed work stands, how to measure and validate a change, and what
-has already been tried. Read this before doing performance work on the
-emulator.
+## December 2026 upstream merge
+
+The comparison starts at `99ac15f5ab` on PMB887x `96ef1208ad`.
+The updated browser branch `5098e6c105` includes `ui` and PMB887x
+`8d09f959fd`. Relative to those upstream bases, the fork went from 169
+changed files and 24,562 added lines to 91 files and 10,041 added lines.
+The wasm binary shrank from 12,555,933 to 12,309,013 bytes.
+
+The wasm64 backend, TCG core, soft MMU and device memory paths now
+follow upstream. The browser uses upstream's MMIO block limit even
+with vCPU timers off. Without that extension the quick MMIO read loop
+spent about 9.5 seconds repeatedly unwinding blocks. The DSP uses
+upstream register forwarding and dead store elimination. Combining
+these with the old temporary pool broke the DSP flag test and boot.
+
+### Measurements
+
+Run each checkout with its own board archive and engine in Chromium
+on Linux x86-64. For the synthetic test use
+`LEGS=dist SUITE=quick RUNS=3 node tools/bench/tcgbench.mjs`.
+All runs executed 1,335 million guest instructions with checksum
+`bf3fd2a3`.
+
+| Build | Three runs in seconds | Median |
+| --- | --- | ---: |
+| Previous browser | 24.257, 25.962, 24.882 | 24.882 |
+| Updated browser | 1.697, 1.565, 1.779 | 1.697 |
+
+The synthetic loop result does not predict phone speed. For phone
+workloads use `node tools/bench/scenebench.mjs SCENE dist --runs 1 --measure 12`.
+The table shows one run per build, with all 14 runs concurrent and each
+assigned a separate pair of logical CPUs. Both versions passed each
+scene with zero reported audio underruns. CPU is measured in cores.
+The scene runs used the merge candidate before the USB tracing fix.
+
+| Scene | Old guest/wall | New guest/wall | Old FPS | New FPS | Old CPU | New CPU |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| idle | 1 | 1 | 0.5 | 0.5 | 0.169 | 0.154 |
+| midi | 1 | 1 | 5.6 | 5.7 | 0.39 | 0.403 |
+| music | 1 | 1 | 4.6 | 4.6 | 0.616 | 0.598 |
+| video | 1 | 1 | 32.2 | 32.5 | 0.737 | 0.812 |
+| bobby | 1 | 1 | 29.2 | 29.1 | 0.517 | 0.663 |
+| stopwatch | 0.976 | 0.875 | 61 | 54.7 | 1.038 | 1.196 |
+| towerblox | 1 | 0.894 | 62.6 | 55.7 | 1.064 | 1.176 |
+
+Running each scene separately reduced the slowdown. Stopwatch held
+62.5 FPS on both versions, with CPU rising from 0.524 to 0.692 cores
+and time to idle increasing from 24.4 to 35.4 seconds. Tower Bloxx
+went from 56.2 to 55.6 FPS and from 0.744 to 0.874 cores. Guest time
+advanced at 1.000× and 0.992× respectively. Each scene has one sample
+per build on a shared host. Treat these as signals for further profiling.
+No Android hardware was measured.
+
+The fork keeps upstream's backend despite the extra CPU cost in these
+scenes. To check a future change, measure boot time and scene CPU along
+with throughput and run native/browser lockstep on the same firmware.
+
+## Earlier measurements and methodology
+
+The remaining sections describe the November fork. See the
+[historical patch inventory](wasm-fast-paths.md) for the changes in
+that revision.
 
 - **State described:** fork `f77b282b9f`, on smh/master `9e5a6bbfd6`
   (2026-11-10).
-- **Related:** [wasm-fast-paths.md](wasm-fast-paths.md) lists every fork change
+- **Related:** [wasm-fast-paths.md](wasm-fast-paths.md) lists the older changes
   that exists only for speed, and how to remove one.
   [diagnostics.md](diagnostics.md) lists the page parameters and tools.
   [lessons.md](../lessons.md) has the platform facts (emscripten, wasm, V8)

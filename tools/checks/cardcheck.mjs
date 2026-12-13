@@ -2,7 +2,7 @@
 // the page and change the card under the running phone (doc/web/sd-card.md).
 //
 //   node tools/checks/cardcheck.mjs [--card <image>] [--dist dist] [--flash <id|image>]
-//       [--boot 90] [--wait 60] [--costack <file>] [--query q]
+//       [--boot 90] [--wait 60] [--query q]
 //       [--port P (default $PORT, else 8080)]
 //
 // The fullflash is the usual test one (TESTFLASH or
@@ -18,9 +18,6 @@
 //   unmount  the clean unmount (the phone's own "Eject card"): sent, or not
 //            possible on this firmware; then out+in brings the card back
 // each within --wait seconds of the step.
-// --costack logs every coroutine-switch stack to <file> (QEMU_COSTACK=1) for
-// tools/probes/asyncify-audit.mjs; card I/O on the vCPU thread is where a missing
-// onlylist entry would show.
 // VERBOSE=1 prints the whole console.
 // PASS = every step reached its state, no firmware EXIT (window.__ui.exit),
 // no abort and no page error.
@@ -33,15 +30,14 @@ import { FULLFLASHES, flashFiles, withSidecar } from "../lib/boards.mjs";
 import { bootOwnFlash, pageCall, sel } from "../lib/page.mjs";
 
 const { opt } = parseArgs(process.argv.slice(2), {
-  values: ["dist", "flash", "card", "boot", "wait", "costack", "query", "port"],
+  values: ["dist", "flash", "card", "boot", "wait", "query", "port"],
   usage: "node tools/checks/cardcheck.mjs [--card image] [--dist d] [--flash id|image] [--boot s] [--wait s]"
-    + " [--costack file] [--query q] [--port P]",
+    + " [--query q] [--port P]",
 });
 const DIST = opt("dist", "dist");
 const PORT = opt("port", process.env.PORT || "8080");
 const BOOT = Number(opt("boot", 90));
 const WAIT = Number(opt("wait", 60));
-const COSTACK = opt("costack", "");
 let CARD = opt("card", "");
 if (!CARD) {
   CARD = path.join(fs.mkdtempSync(path.join(os.tmpdir(), "cardcheck-")), "blank.img");
@@ -52,8 +48,7 @@ const flashOpt = opt("flash", "");
 const flash = flashOpt in FULLFLASHES ? flashFiles(flashOpt)
   : withSidecar(flashOpt || (await import("../lib/testflash.mjs")).fullflash);
 for (const f of flash) if (!fs.existsSync(f)) throw new Error(`fullflash not found: ${f}`);
-const QUERY = [opt("query", ""), process.env.EXTRA_Q || "",
-  COSTACK ? "env=" + encodeURIComponent("QEMU_COSTACK=1") : ""].filter(Boolean).join("&");
+const QUERY = [opt("query", ""), process.env.EXTRA_Q || ""].filter(Boolean).join("&");
 
 const STATES = ["in", "out", "going out", "reading", "not seen"];
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
@@ -61,13 +56,11 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const browser = await chromium.launch({ headless: true });
 const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
 const errors = [];
-const costack = [];
 page.on("pageerror", (e) => errors.push(String(e).slice(0, 200)));
 page.on("crash", () => errors.push("page crashed"));
 page.on("console", (m) => {
   const t = m.text();
   if (/Aborted\(|Assertion failed|RuntimeError/.test(t)) errors.push(t.slice(0, 200));
-  if (t.includes("COSTACK")) costack.push(t);
   if (process.env.VERBOSE || /card-assist|\[card\]/.test(t)) console.log("  page:", t.slice(0, 400));
 });
 
@@ -150,7 +143,6 @@ if (s1.exit) errors.push("firmware exit: " + s1.exit);
 await browser.close();
 if (!opt("card", "")) fs.rmSync(path.dirname(CARD), { recursive: true, force: true });
 
-if (COSTACK) fs.writeFileSync(COSTACK, costack.join("\n") + "\n");
 for (const e of errors) console.log("error:", e);
 console.log(errors.length ? "FAIL" : "PASS");
 process.exitCode = errors.length ? 1 : 0;

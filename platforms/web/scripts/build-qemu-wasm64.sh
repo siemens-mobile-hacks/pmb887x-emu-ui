@@ -5,11 +5,9 @@
 # build/qemu-wasm64/ and deploys qemu-system-arm.{js,wasm} into
 # site/dist/ (the emulator page's dist).
 #
-# The memory model is the 32-bit address limit (-sMEMORY64=2): i64
-# pointers, i32 memory index.  It is worth +19.2 % on J2ME (round thirty-six)
-# because a wasm32 memory is guard-page bounded and needs no explicit bound
-# check, and it is the only model the JIT backend emits code for (configure
-# refuses --cpu=wasm64 without --wasm64-32bit-address-limit).
+# Keep a 32-bit memory index with i64 pointers. The upstream backend
+# supports both index widths. The browser uses the 32-bit one to allow
+# guard-page bounds checks on desktop V8.
 #
 # Prereqs (already present in this tree):
 #   - build/deps/emsdk (emsdk env + wasm64 sysroot under build/deps/target)
@@ -52,7 +50,7 @@ if [ ! -f "$BUILD_DIR/build.ninja" ] || [ ! -f "$BUILD_DIR/meson-private/coredat
   ( cd "$BUILD_DIR" && emconfigure "$SRC/configure" \
       --static \
       --cpu=wasm64 \
-      --wasm64-32bit-address-limit \
+      --enable-wasm64-32bit-address-limit \
       --target-list=arm-softmmu \
       --without-default-features \
       --enable-system \
@@ -68,20 +66,9 @@ if [ ! -f "$BUILD_DIR/build.ninja" ] || [ ! -f "$BUILD_DIR/meson-private/coredat
 fi
 bash platforms/web/scripts/check-wasm-eh.sh "$BUILD_DIR"
 
-# Instrument ONLY the functions that can be on the stack at a coroutine
-# switch (configs/meson/asyncify-only.txt): ~45 MB -> ~27 MB wasm,
-# boot-to-idle -18 %.  Absolute path so meson's compile probes (run from
-# temp dirs on a reconfigure) find the list.
-# -O3 on the link: without it emcc links at -O0 — ASSERTIONS on (an
-# Asyncify state check after every call) and no Binaryen pass over the
-# linked module.  -O2 took 28 -> 11 MB wasm, video -3 %, J2ME -5 %;
-# -O3 over -O2 is another -1.8 % on video (J2ME a tie).
-# -sGLOBAL_BASE: static data starts at 256 KiB, and what is below holds the
-# CPU and DSP state TB code addresses as constants, which arm64 reaches for
-# nothing down there (qemu-wasm/include/qemu/w64-low.h).  A build linked without
-# it runs, with that state in the heap.
-ONLY="$SRC/configs/meson/asyncify-only.txt"
-LA="['-O3','-pthread','-sGLOBAL_BASE=262144','--emit-symbol-map','-sASYNCIFY=1','-sPROXY_TO_PTHREAD=1','-sFORCE_FILESYSTEM','-sALLOW_TABLE_GROWTH','-sTOTAL_MEMORY=2GB','-sWASM_BIGINT','-sEXPORT_ES6=1','-sASYNCIFY_IMPORTS=ffi_call_js','-sASYNCIFY_ONLY=@$ONLY','-sEXPORTED_RUNTIME_METHODS=addFunction,removeFunction,TTY,FS,ENV,HEAPU8','-sEXIT_RUNTIME=1']"
+# QEMU derives ASYNCIFY_ONLY from coroutine annotations in the linked
+# probe. Keep its unwind import, plus the runtime exports the page uses.
+LA="['-O3','-pthread','--emit-symbol-map','-sASYNCIFY=1','-sPROXY_TO_PTHREAD=1','-sFORCE_FILESYSTEM','-sALLOW_TABLE_GROWTH','-sTOTAL_MEMORY=2GB','-sWASM_BIGINT','-sEXPORT_ES6=1','-sASYNCIFY_IMPORTS=coroutine_wasm_unwind','-sEXPORTED_RUNTIME_METHODS=addFunction,removeFunction,TTY,FS,ENV,HEAPU8','-sEXIT_RUNTIME=1']"
 # qom_cast_debug: OBJECT_CHECK() casts assert the QOM type on every call —
 # the display path (lcd_transfer, the LCD/SSI pin handlers) does that per
 # FIFO word (~1.6 % of the vCPU in a redrawing J2ME app); a release build
@@ -91,7 +78,7 @@ LA="['-O3','-pthread','-sGLOBAL_BASE=262144','--emit-symbol-map','-sASYNCIFY=1',
 # (qemu's configure pins meson's optimization to -O2 through the same
 # built-in option; -O3 was measured a tie in round thirty-seven and
 # rejected — see doc/performance-handoff.md (git history) § Open items.)
-( cd "$BUILD_DIR" && meson configure -Dc_link_args="$LA" -Dcpp_link_args="$LA" -Dqom_cast_debug=false >/dev/null )
+( cd "$BUILD_DIR" && meson configure -Dwasm64_32bit_address_limit=true -Dc_link_args="$LA" -Dcpp_link_args="$LA" -Dqom_cast_debug=false >/dev/null )
 
 echo "== ninja qemu-system-arm.js"
 # taken before the build, so an edit made while it runs cannot be claimed

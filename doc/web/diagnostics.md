@@ -19,8 +19,7 @@ chromium-headless-shell firefox` (run in `tools/`), and every tool needs
 any other tool, `export PLAYWRIGHT_BROWSERS_PATH=$PWD/tools/chrome` from
 the repo root. Most tools
 take the test fullflash from `tools/testflash.local.json` (copy the
-`.example`) and the server port from `PORT` (default 8080). Four take the
-port as an argument instead: `costack-suite.mjs [port] [dist]`,
+`.example`) and the server port from `PORT` (default 8080). Three take the port as an argument instead,
 `tcgisa.mjs [port] [dist] …` and `verify-boot.mjs <tag> <secs> [port]`
 (default 8080), and `uidiff.mjs <portA> <portB>`, which compares two
 servers. `bootcheck.mjs`, `earlykey.mjs`, `gsmcheck.mjs` and
@@ -103,7 +102,6 @@ build (`tools/perf/swab.sh`), and a census is a temporary patch
 | Variable | Effect |
 |---|---|
 | `W64_LOCKSTEP`, `W64_LOCKSTEP_*` | the page's built-in guest-state fold; set by `?lockstep=1` + `ls-*` and driven by `tools/checks/lockstep-wasm.mjs`, not set by hand |
-| `QEMU_COSTACK=1` | logs every distinct stack at a coroutine switch, for `tools/probes/asyncify-audit.mjs` ([lessons.md](../lessons.md), Emscripten runtime) |
 | `PMB887X_BOARD`, `PMB887X_STARTUP`, `PMB887X_FLASH0_OTP0/1`, `PMB887X_FLASH0_EFA_FILE` | set by the page (and `run-native.sh`) from the device, the startup mode, IMEI and ESN (Advanced) and the EFA sidecar (`hw/arm/pmb887x/board.c`, `board/startup.c`, `board/memory.c`) |
 | `PMB887X_MEMORY_TIMING=1`, `PMB887X_WAIT_FOR_SERIAL=1`, `QEMU_ARM_STOP_ON_EXCP` | upstream board options (`hw/arm/pmb887x/board.c`) |
 
@@ -250,7 +248,6 @@ Profiling:
 | `profcat.mjs`, `profjit.mjs` | categorize a saved profile by cost class; distribution of JIT-guest self time over TB functions |
 | `tools/perf/wasmgrab.mjs`, `tools/perf/wasm-bhint.mjs` | save a running page's hottest TB modules to read their TurboFan code; add a branch-hint section to a captured module |
 | `threadmap.mjs`, `syscallprobe.mjs` | thread census / syscall CPU attribution |
-| `asyncify-audit.mjs`, `costack-suite.mjs` | which frames the Asyncify onlylist still needs (`QEMU_COSTACK=1` is the evidence half); `costack-suite.mjs [port] [dist]` collects that evidence from the op-suite page, every distinct `[qemu] COSTACK` stack |
 | `modfloor.mjs`, `modgrow.mjs`, `modshape-probe.mjs`, `dispatch-probe.mjs`, `dispsize-probe.mjs`, `callref-probe.mjs`, `locals-probe.mjs`, `tierup-probe.mjs`, `import-probe.mjs`, `merge-probe.mjs`, `bcprobe.mjs`, `tests/wasm/dispatchbench.mjs` | synthetic V8 probes that build their own wasm modules in a page: module creation cost, dispatch mechanisms and locality, declared locals by tier, tier-up, cross-instance calls, the memory bound check by memory type (`bcprobe.mjs --chrome`). Their September results are in performance.md (Closed ideas) and [lessons.md](../lessons.md) (wasm and V8) |
 | `wasmclone-probe.mjs`, `wasmcache-probe.mjs` | the AOT-cache question in two parts, `PORT=<p> node tools/probes/<probe> [--count N] [--browsers chromium,firefox]`: whether a `WebAssembly.Module` restored from IndexedDB skips compilation and what persisting it costs, then whether Chromium's wasm code cache serves `compileStreaming` of Cache API responses. Both answered no (performance.md, Closed ideas, AOT cache). Until 2026-11-14 they compiled one module's bytes throughout; re-measured with distinct modules and a browser restart, both answered no again |
 | `interp-probe.c` | the same TCI-shaped interpreter loop built native (`gcc -O2`) and to wasm (`emcc -O3 … -sENVIRONMENT=node`), to price an interpreted guest instruction in wasm against native ([lessons.md](../lessons.md); 7.3 ns per op both ways) |

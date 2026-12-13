@@ -1,8 +1,9 @@
 # WASM port fast paths in the QEMU fork
 
-This lists the changes in `qemu-wasm/` (branch `wasm-browser-port`) that differ from
-upstream only to make the emulator faster. Use it when rebasing onto a newer
-upstream, or when deleting an optimization to bring a file back towards upstream.
+This is a historical inventory from before the merge of `8d09f959fd`.
+The current fork uses the upstream wasm64 backend and many of these
+patches have been removed. See [the merge measurements](performance.md)
+and run `git -C qemu-wasm diff 8d09f959fd HEAD` for the remaining changes.
 
 - **Upstream reference:** `smh/master` (siemens-mobile-hacks/qemu-pmb887x),
   merged up to `0539060008` by merge `47d1ff26aa` (2026-11-12). To see a

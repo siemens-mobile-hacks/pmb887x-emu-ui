@@ -606,12 +606,8 @@ function panelFor(dev) {
   return panelCache.get(dev);
 }
 
-// Upstream siemens-el71.toml declares model = "E71", the same as
-// siemens-e71.toml, so the two boards would render under one name.
-const BOARD_NAME_FIXUPS = { "siemens-el71": "BenQ-Siemens EL71" };
-
 function boardLabel(dev) {
-  return customLabel(dev) ?? BOARD_NAME_FIXUPS[dev] ?? readBoardName(dev + ".toml") ?? dev;
+  return customLabel(dev) ?? readBoardName(dev + ".toml") ?? dev;
 }
 
 window.__boardCpu = boardCpu;   // tools/checks/ui-acceptance.mjs
@@ -1123,8 +1119,7 @@ function startQemu({ factory, engine, args, opts, setup, report }) {
       engineWorkers.set(run, pool);
       tapSerial(run);   // every byte the guest prints, as it prints it
       setup(run);
-      // ?env=NAME=VAL (repeatable): extra environment — e.g.
-      // env=QEMU_COSTACK=1 logs the stacks a coroutine switch unwinds
+      // ?env=NAME=VAL (repeatable) adds entries to the guest process environment.
       for (const kv of QS.getAll("env")) {
         const i = kv.indexOf("=");
         if (i > 0) run.setEnv(kv.slice(0, i), kv.slice(i + 1));

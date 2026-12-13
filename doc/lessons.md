@@ -55,16 +55,9 @@ Current methods and numbers are in [performance.md](web/performance.md).
   timer as not yet expired, and the phone died with `>>EXIT<< FILE: flash`
   within seconds. Splitting TBs at known io PCs, crediting at the access
   and pacing per access all reproduced the abort.
-- **What the port does instead:** the rewind happens once per instruction.
-  The PC becomes an io barrier and is retranslated as a single-instruction
-  TB (`wasm_add_io_barrier`, A5 in
-  [wasm-fast-paths.md](web/wasm-fast-paths.md)).
-- **Whatever a prologue counts, an unwind has to hand back.** The wasm64
-  prologue adds the TB's instructions to the page's counter and the
-  lockstep fold; only `icount_decr` and the cycle counter were rewound.
-  The fold then sampled early by the unrun instructions of every rewind,
-  which read as a wasm-only divergence in internal SRAM for a week
-  (`w64_acct_unwind`, 2026-11-10).
+- **Keep the rewind.** Use upstream's `io_limit` to limit later blocks
+  at the access. Refund the unexecuted part of a block in the page's
+  instruction count too. Lockstep samples one instruction at a time.
 - **A 32-bit TCG value has no defined upper half in its host register.**
   With `TCG_TARGET_HAS_extr_i64_i32` 0, `extrl_i64_i32` is a move and the
   I32 temp may simply take over the i64 temp's register. A backend
@@ -149,19 +142,10 @@ Current methods and numbers are in [performance.md](web/performance.md).
   waiting it removed explains a fraction of that.
 - **Proxied syscalls take ~1 ms**, and realtime clock reads are JS imports
   (~1.5–3 µs). Neither belongs on a per-timer or per-budget path.
-- **Asyncify instrumentation is an allowlist**
-  (`configs/meson/asyncify-only.txt`), and it is not free: a state test at
-  entry and around every call, plus spilled locals. Seven hot cputlb
-  functions on the list turned a +4.1 % patch into −2.5 %. A vCPU thread is
-  never on a coroutine switch stack (`qemu_coroutine_forbid_current_thread`;
-  `qemu_coroutine_switch` aborts there), so nothing reachable only from the
-  vCPU belongs on the list, and no block-layer coroutine may run on the
-  vCPU thread (the CFI flash writeback starts from a bottom half).
-  `?env=QEMU_COSTACK=1` logs every distinct stack at a switch and
-  `tools/probes/asyncify-audit.mjs` reports MISSING and UNUSED entries. UNUSED is
-  only a candidate: most unobserved entries serve paths the run did not
-  take. The log holds wasm function indices, so resolve it against the dist
-  it came from.
+- **Asyncify instrumentation** costs a state test around calls and spills
+  locals. QEMU generates the list with `scripts/wasm-asyncify-list.py`.
+  The vCPU can switch coroutines, so test SD writes and flash writeback
+  when changing the list or the `coroutine_wasm_unwind` import.
 - **wasm-EH longjmp composes with Asyncify only while no instrumented
   function calls setjmp.** Keep setjmp callers off the onlylist. The build
   is `-sSUPPORT_LONGJMP=wasm` with the standard exnref instructions
@@ -171,11 +155,8 @@ Current methods and numbers are in [performance.md](web/performance.md).
   exceptions. Check with
   `wasm-dis --all-features x.wasm | grep -c '(try_table'`. exnref needs
   Chrome 137, Firefox 131, Safari 18.4.
-- **Firefox caps live wasm modules (~16k)** and does not count code memory
-  as GC pressure; a periodic throwaway allocation keeps its worker
-  collecting dropped modules. Every translated TB must be staged in an
-  open batch (`w64_batch_begin_tb`): a TB run from a module of its own
-  works in Chrome and eats Firefox's budget. Only the Firefox gate sees it.
+- **Firefox limits live wasm modules.** Run the Firefox gate when changing
+  how upstream batches translation blocks or reclaims modules.
 - **V8's arm64 code is not its x64 code, and only an ARM host shows it.**
   For the same hot TB functions TurboFan emits 1.36x the instructions on
   arm64 (2026-11-10, Node 22's V8 12.4, bounds checks on). Measured on a
