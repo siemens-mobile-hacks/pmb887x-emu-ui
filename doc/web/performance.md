@@ -1,5 +1,74 @@
 # Performance
 
+## S75 Java games after the upstream merge
+
+Browser commit `3b6213cd66` raises the TCG temporary limit from 512 to
+1,024 in the browser tree, including its native reference. The Wasm
+constant table grows from 1,024 to 2,048 slots per allocated type. This
+uses more translation memory. The separate native UI tree is unchanged.
+
+A compiler trace of Bobby Carrot found that the 29-instruction DSP repeat
+body starting at 0xEE49 ran out of temporaries. Compilation retried with
+14 instructions and emitted another 15 at 0xEE58. Neither block could
+batch whole iterations. With 609 temporaries the complete loop compiles
+and uses the existing repeat path with its interrupt and cycle checks.
+0xEE7F is a separate six-instruction loop that already batched. These
+addresses are observations from S75 firmware. The change applies to
+all blocks and keeps upstream's register passes.
+
+In a Chromium profile of `92394f3667`, 0xEE49 and 0xEE58 together took
+5.45% of Bobby Carrot vCPU samples and 0.93% in Tower Bloxx. The hot
+Thumb loop at 0xA0A05540 in Tower Bloxx matches the existing colour-keyed
+blit helper. Its generated block accounted for 0.36% of samples.
+
+### Uncapped gameplay comparison
+
+Five pairs per game used the S75 working image with sound in Chromium
+on a shared Linux x86-64 host. The first two batches swapped the two
+physical cores assigned to each browser. A third batch added one pair
+per game without other builds or gates running. The test checked the menu and motion,
+enabled free run after navigation and targeted inputs by guest time.
+Each run covered 52 guest seconds in Bobby Carrot or 29 in Tower Bloxx.
+The production builds omit free run and tracing.
+
+| Game | Mean guest/wall before → after | Mean paired change | Paired change per busy CPU second | Mean LCD FPS before → after | Total underruns before → after |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Bobby Carrot | 0.872 → 0.901 | +3.4% | +2.9% | 25.4 → 26.3 | 18 → 10 |
+| Tower Bloxx | 0.537 → 0.548 | +2.2% | +1.0% | 32.6 → 32.2 | 8 → 9 |
+
+Bobby Carrot gained 2.0–5.6% in all five pairs. Tower Bloxx ranged
+from −2.2% to +4.0% and its drop timing affected the frame count.
+There is no clear Tower Bloxx gain. Busy CPU time uses the largest
+per-thread Linux schedstat runtime delta. Load varied and low-priority
+builds overlapped part of the second batch. The results estimate
+headroom under contention. They do not establish paced audio quality.
+MIPS includes DSP block counts and falls when the compiler batches
+iterations, so compare guest time instead.
+
+### Paced playback and validation
+
+Two 25-guest-second pairs per game compared the baseline with free run
+disabled to the new production build. The second pair swapped CPU sets.
+The first pair ran alongside the third uncapped batch. The second ran
+on its own on the shared host.
+
+| Game and pair | Guest/wall before → after | LCD FPS before → after | Audio gap ms before → after |
+| --- | ---: | ---: | ---: |
+| Bobby Carrot 1 | 0.868 → 0.848 | 25.3 → 24.7 | 662 → 1,628 |
+| Bobby Carrot 2 | 1.000 → 1.000 | 29.0 → 29.1 | 0 → 0 |
+| Tower Bloxx 1 | 0.472 → 0.458 | 29.5 → 26.7 | 0 → 758 |
+| Tower Bloxx 2 | 0.690 → 0.711 | 43.1 → 44.5 | 0 → 232 |
+
+The consistent gain is in Bobby Carrot's uncapped throughput. Paced
+results vary with host load. Tower Bloxx had audio gaps in both paced
+candidate runs and neither baseline run. These samples leave a possible
+audio regression unresolved.
+
+The production Wasm file grew by 427 bytes. The 1,312 instruction tests
+and 91 native tests passed. In native/browser lockstep the S75 and EL71
+runs matched at 2,384 and 1,430 register checkpoints respectively.
+All internal SRAM and SDRAM digests matched, as did serial output.
+
 ## December follow-up on browser performance
 
 The browser pin `92394f3667` includes `ui` at `9458f038c8` and

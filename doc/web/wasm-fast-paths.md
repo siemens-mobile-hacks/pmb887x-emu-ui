@@ -11,7 +11,7 @@ The tables below describe the November implementation. Use
 | Compiler and ARM | Keep the interpreter, batch compiler, inline caches, ARM superblocks, loop shortcuts, fill and blit helpers, and low memory layout. Compile internal loops immediately. |
 | MMIO and memory | Keep cached dispatch, lazy BQL release and targeted invalidation. Use upstream block limits, RAM write guards and deferred timer synchronization. |
 | Display | Use upstream DMA streams and timer horizons. Retain the byte path through SSI, shift-based display mux, LCD queue and row writes. |
-| DSP and audio | Keep the specialized kernels and bus optimizations. Use upstream divider caching and endpoint class caching. |
+| DSP and audio | Keep the specialized kernels and bus optimizations. Use 1,024 TCG temporaries to fit DSP repeat bodies with upstream register passes. Use upstream divider caching and endpoint class caching. |
 | Clock | Use upstream budget renewal and clock synchronization. Retain browser pacing options and deterministic execution. |
 | Platform | Use upstream coroutine handling, flash writeback and sleep clock fix. Keep card assist. |
 
