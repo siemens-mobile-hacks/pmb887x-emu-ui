@@ -3,7 +3,7 @@
 // one a run uses into /boards beside the bundled ones, so its `extends`
 // finds them exactly as a bsp board's does. Pure code over boardText.
 
-import { boardText, boardChain, boardHasDisplay, boardNameIn } from "./boards.js";
+import { boardText, boardBases, boardChain, boardHasDisplay, boardNameIn } from "./boards.js";
 
 // id -> { file, text }: the boards loaded from a file, newest first
 export const customBoards = new Map();
@@ -12,20 +12,20 @@ export const customBoards = new Map();
 // something else picked by mistake
 export const CUSTOM_MAX = 256 * 1024;
 
-const EXTENDS_RE = /^[ \t]*extends[ \t]*=[ \t]*"([^"]+)"/m;
-
 // The board a file builds on, as a key of boardText: its `extends` read the
 // way qemu does from /boards, where the file is written. Only a bundled
 // config counts. Natively qemu reads the path from the run directory, so
 // one that climbs out of it (or is absolute) could open any file there.
 function extendsTarget(text) {
-  const ext = text.match(EXTENDS_RE)?.[1];
-  if (ext == null) return { target: null };
-  const parts = ext.split("/").filter((p) => p && p !== ".");
-  const bad = ext.startsWith("/") || /[\\:]/.test(ext) || parts.includes("..");
-  const target = parts.join("/");
-  if (bad || !boardText.has(target) || customBoards.has(target.replace(/\.toml$/, ""))) {
-    return { error: `Its extends = "${ext}" names no phone here. Use a bundled one, such as "siemens-s75.toml".` };
+  let target = null;
+  for (const ext of boardBases(text)) {
+    const parts = ext.split("/").filter((p) => p && p !== ".");
+    const bad = ext.startsWith("/") || /[\\:]/.test(ext) || parts.includes("..");
+    const path = parts.join("/");
+    if (bad || !boardText.has(path) || customBoards.has(path.replace(/\.toml$/, ""))) {
+      return { error: `Its extends = "${ext}" names no phone here. Use a bundled one, such as "siemens-s75.toml".` };
+    }
+    if (!target || !path.includes("/")) target = path;
   }
   return { target };
 }

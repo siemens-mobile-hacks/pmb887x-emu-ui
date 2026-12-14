@@ -130,13 +130,22 @@ export function readAccessories(file) {
 // the transceiver models qemu has (hw/gsm): a board with one gets the cell
 export const RADIO_TYPE_RE = /^[ \t]*type[ \t]*=[ \t]*"(?:hd155153np|hd155155npeb|hd155165bp|pmb6270|pmb6272|bright-6pla)"/m;
 
+export function boardBases(txt) {
+  const ext = txt.match(/^[ \t]*extends[ \t]*=[ \t]*("[^"\n]+"|\[[^\]]*\])/m);
+  return [...(ext?.[1] ?? "").matchAll(/"([^"\n]+)"|#[^\n]*/g)]
+    .map((m) => m[1]).filter(Boolean);
+}
+
 // The board's config files, the board itself first. An `extends` path is
 // relative to the file that names it, as qemu reads it (board.c).
-export function boardChain(file, depth = 0) {
+export function boardChain(file, depth = 0, seen = new Set()) {
   const txt = boardText.get(file);
-  if (!txt || depth > 4) return [];
-  const ext = txt.match(/^[ \t]*extends[ \t]*=[ \t]*"([^"]+)"/m);
-  return [[file, txt], ...(ext ? boardChain(siblingPath(file, ext[1]), depth + 1) : [])];
+  if (!txt || depth > 8 || seen.has(file)) return [];
+  seen.add(file);
+  // QEMU merges bases left to right, then applies the board. Our readers
+  // take the first definition, so visit the highest priority file first.
+  const bases = boardBases(txt).reverse();
+  return [[file, txt], ...bases.flatMap((base) => boardChain(siblingPath(file, base), depth + 1, seen))];
 }
 
 function siblingPath(file, rel) {
@@ -171,6 +180,11 @@ export function boardCpu(device) {
 // Does a GSM run of this board have a transceiver to receive with?
 export function gsmBoardHasRadio(device) {
   return boardChain(device + ".toml").some(([, txt]) => RADIO_TYPE_RE.test(txt));
+}
+
+// The web HCI transport attaches to the BRF6150 UART controller.
+export function boardHasBluetooth(device) {
+  return boardChain(device + ".toml").some(([, txt]) => /^[ \t]*type[ \t]*=[ \t]*"brf6150"/m.test(txt));
 }
 
 // Does the board have a memory card slot for a -drive if=sd? (qemu refuses

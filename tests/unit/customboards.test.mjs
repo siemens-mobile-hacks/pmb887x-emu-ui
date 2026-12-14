@@ -69,3 +69,9 @@ test("the base is the bundled phone in its chain, not an include", () => {
   assert.equal(customBase("siemens-custom-x"), null);
   assert.equal(customBase("siemens-s75"), null);
 });
+
+test("multiple bases keep the phone brand and check each bundled path", () => {
+  const text = 'extends = ["siemens-s75.toml", "include/siemens-sg2-x75.toml"]';
+  assert.equal(checkCustomBoard("x.toml", text).id, "siemens-custom-x");
+  assert.match(checkCustomBoard("x.toml", text.replace("include/", "missing/")).error, /names no phone here/);
+});

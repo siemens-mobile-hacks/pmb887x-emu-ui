@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  untar, boardText, boardChain, readPanel, readBoardName, readAccessories, boardCpu, gsmBoardHasRadio, boardHasDisplay, boardHasSimSlot,
+  untar, boardText, boardChain, readPanel, readBoardName, readAccessories, boardCpu, boardHasBluetooth, gsmBoardHasRadio, boardHasDisplay, boardHasSimSlot,
   boardKeys, boardFlashSize, FLASH_MIN,
 } from "../../site/features/boards.js";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -88,8 +88,19 @@ test("boardChain follows extends, board first, and stops at the cap and on cycle
     "c0.toml": 'extends = "c1.toml"\n', "c1.toml": 'extends = "c0.toml"\n',
   });
   assert.deepEqual(boardChain("p.toml").map(([f]) => f), ["p.toml", "include/q.toml"]);
-  assert.equal(boardChain("c0.toml").length, 5);
+  assert.equal(boardChain("c0.toml").length, 2);
   assert.deepEqual(boardChain("missing.toml"), []);
+});
+
+test("later board bases override earlier ones and Bluetooth is inherited", () => {
+  load({
+    "phone.toml": 'extends = [\n  "first.toml", # "ignored.toml"\n  "second.toml",\n]',
+    "first.toml": 'cpu.type = "old"\n[peripheral.BT]\ntype = "brf6150"',
+    "second.toml": 'cpu.type = "new"',
+  });
+  assert.equal(boardCpu("phone"), "new");
+  assert.equal(boardHasBluetooth("phone"), true);
+  assert.equal(boardHasBluetooth("second"), false);
 });
 
 test("boardChain resolves extends from the including file's directory", () => {
@@ -250,6 +261,8 @@ test("boardFlashSize on the bsp's boards: the presets' sizes", { skip: !existsSy
   };
   walk("");
   load(files);
+  assert.equal(boardHasBluetooth("siemens-el71_32m"), true);
+  assert.equal(boardHasBluetooth("siemens-s75"), false);
   for (const [dev, mib] of [["siemens-cx70", 32], ["siemens-sl65", 32], ["siemens-s75", 64], ["siemens-el71", 64],
     ["siemens-c81", 64], ["siemens-s66", 32], ["lg-ke800", 128], ["lg-ke970", 128]]) {
     assert.equal(boardFlashSize(dev), mib << 20, dev);

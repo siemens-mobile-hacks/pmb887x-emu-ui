@@ -39,7 +39,7 @@ const CHOICES = { sim: ["virtual", "none"], startup: ["ONLINE", "PTEST", "OFFLIN
 
 export function loadSettings(defaults) {
   const def = {
-    sim: "virtual", mcc: "001", mnc: "01", gsm: true, relay: true, showNum: true, nick: "",
+    sim: "virtual", mcc: "001", mnc: "01", gsm: true, bluetooth: true, relay: true, showNum: true, nick: "",
     startup: "ONLINE", imei: defaults.imei, esn: defaults.esn, mic: false,
     // auto: the firmware's (B.s.firmwareClock). Not "clock", which an
     // earlier build saved as "now" whatever the firmware

@@ -78,7 +78,8 @@ LA="['-O3','-pthread','-sGLOBAL_BASE=262144','--emit-symbol-map','-sASYNCIFY=1',
 # (qemu's configure pins meson's optimization to -O2 through the same
 # built-in option; -O3 was measured a tie in round thirty-seven and
 # rejected — see doc/performance-handoff.md (git history) § Open items.)
-( cd "$BUILD_DIR" && meson configure -Dwasm64_32bit_address_limit=true -Dc_link_args="$LA" -Dcpp_link_args="$LA" -Dqom_cast_debug=false >/dev/null )
+# Use the Meson installed by QEMU configure, even without a system Meson.
+( cd "$BUILD_DIR" && PATH="$BUILD_DIR/pyvenv/bin:$PATH" meson configure -Dwasm64_32bit_address_limit=true -Dc_link_args="$LA" -Dcpp_link_args="$LA" -Dqom_cast_debug=false >/dev/null )
 
 echo "== ninja qemu-system-arm.js"
 # taken before the build, so an edit made while it runs cannot be claimed

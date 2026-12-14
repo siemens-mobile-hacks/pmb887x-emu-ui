@@ -958,6 +958,7 @@ function pushSettings() {
     operator: set.mcc.trim() + set.mnc.trim(),
     startup: set.startup,
     gsm: set.gsm,
+    bluetooth: set.bluetooth,
     relay: set.relay,
     showNum: set.showNum,
     nick: set.nick,

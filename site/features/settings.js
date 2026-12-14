@@ -6,6 +6,7 @@ export const BOOT_DEFAULTS = Object.freeze({
   operator: "00101",     // MCC + MNC
   startup: "ONLINE",     // ONLINE | PTEST | OFFLINE
   gsm: true,             // the GSM cell (gsm-bts), on boards with a radio
+  bluetooth: true,       // connect the powered BRF6150 to the shared web gateway
   relay: true,           // the virtual network's relay, where the server has one
   showNum: true,         // the relay's Online now: the others see this phone's number
   nick: "",              // and this nickname with it

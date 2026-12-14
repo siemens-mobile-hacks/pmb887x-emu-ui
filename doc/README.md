@@ -41,6 +41,7 @@ At the top, what holds for every platform:
 | [diagnostics.md](web/diagnostics.md) | **The tooling**: page URL params, the environment variables qemu reads, wasm exports, which script does what, native trace runs |
 | [gsm-network.md](web/gsm-network.md) | The optional GSM network: qemu's built-in cell in the page, where it runs and what it costs, which boards get it, what is not supported |
 | [gsm-relay.md](web/gsm-relay.md) | SMS, USSD and calls for the cell: `gsm-bts relay=`, the relay server behind it, and the page's online network between pages |
+| [bluetooth.md](web/bluetooth.md) | Shared Bluetooth Classic, gateway setup and pairing two EL71s |
 | [sd-card.md](web/sd-card.md) | The memory card: upstream's card stack, the fork's card assist that makes the firmware see a changed card, the page's card image and folder |
 | [android-emulator.md](web/android-emulator.md) | An arm64 Android emulator and an arm64 Linux Chromium under qemu-user, both inside the container: what works, and why they were too slow for profiling (2026-11-10). A phone over adb is used instead ([performance.md](web/performance.md), "On a phone") |
 

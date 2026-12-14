@@ -64,6 +64,23 @@ services:
       - default
       - gprs
       - gsmrelay
+      - bluetooth
+
+  pmb887x-bluetooth:
+    build: ../bluetooth
+    restart: unless-stopped
+    init: true
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    mem_limit: 512m
+    pids_limit: 64
+    environment:
+      BT_TRUSTED_PROXIES: ${BT_TRUSTED_PROXIES:-2}
+    networks: [bluetooth]
+    logging:
+      driver: json-file
+      options: {max-size: "10m", max-file: "5"}
 
   pmb887x-gprs-gw:
     build:
@@ -159,6 +176,8 @@ networks:
   # pmb887x-web <-> gateway only; also the gateway's way out to the Internet
   gprs: {}
   # pmb887x-web <-> relay only; internal: the relay needs no way out
+  bluetooth:
+    internal: true
   gsmrelay:
     internal: true
 

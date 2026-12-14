@@ -33,7 +33,9 @@ export const SIDE_CAR_RE = /\.cfi-[a-z0-9]+$/i;
 // runs on another board (tests/unit/fullflashes.test.mjs checks that against
 // bsp/lib/data/board); C70 has neither a board nor a sourced stand-in.
 const DEVICE_RULES = [
-  ["KE800", "lg-ke800"], ["KE970", "lg-ke970"],
+  ["IPHONE 2G", "apple-iphone-2g"],
+  ["KE260", "lg-ke260"], ["KE600", "lg-ke600"], ["KE770", "lg-ke770"],
+  ["KE820", "lg-ke820"], ["KE850", "lg-ke850"], ["KE800", "lg-ke800"], ["KE970", "lg-ke970"],
   ["EL71_32M", "siemens-el71_32m"], ["EL71 (32 MIB RAM, 128 MIB FLASH)", "siemens-el71_32m"],
   ["EL71", "siemens-el71"], ["E71", "siemens-e71"], ["C81", "siemens-c81"],
   ["S75", "siemens-s75"], ["S65", "siemens-s65"],

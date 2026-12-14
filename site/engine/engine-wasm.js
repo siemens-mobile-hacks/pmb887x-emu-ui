@@ -18,6 +18,8 @@ export const wasmOptions = {
   // the cell's IP side: a hub whose other port is the page (gprs-net.js)
   cellNet: ["-netdev", "hubport,id=net0,hubid=0"],
   relay: ["-chardev", "wasm-gsm,id=gsmrelay"],
+  bluetooth: ["-chardev", "wasm-bt,id=bt-hci", "-global", "brf6150.hci=bt-hci",
+    "-global", "brf6150.hci-address-extension=on"],
   // a MEMFS file, which tapSerial() taps
   serial: (path) => ["-serial", `file:${path}`],
 };
@@ -155,6 +157,17 @@ export function wasmEngine(m) {
         return m._wasm_gsmrelay_put(bytes.length);
       },
       relayTake: () => take(m._wasm_gsmrelay_take(), m._wasm_gsmrelay_buf),
+    });
+  }
+  if (has("_wasm_bt_ready")) {
+    Object.assign(e, {
+      btReady: () => !!m._wasm_bt_ready(),
+      btOpen: (on) => m._wasm_bt_open(on ? 1 : 0),
+      btPut: (bytes) => {
+        m.HEAPU8.set(bytes, Number(m._wasm_bt_buf()));
+        return m._wasm_bt_put(bytes.length);
+      },
+      btTake: () => take(m._wasm_bt_take(), m._wasm_bt_buf),
     });
   }
   // Pause: the guest and its clock stop (engine-native.js's PAUSE cap). It

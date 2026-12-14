@@ -171,7 +171,12 @@ async function handler(req, res) {
   let path = normalize(join(root, decodeURIComponent(url.pathname)));
   if (path !== root && !path.startsWith(root + sep)) { res.writeHead(403); res.end(); return; }
   if (url.pathname === "/") path = join(root, "index.html");
-  // the page asks whether this server has a GSM relay (site/features/gsm-relay.js)
+  // The page asks which virtual networks this server offers.
+  if (url.pathname === "/bluetooth") {
+    res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
+    res.end(JSON.stringify({ bluetooth: !!process.env.BT_GW }));
+    return;
+  }
   if (url.pathname === "/gsmrelay") {
     res.writeHead(200, { "content-type": "application/json", "cache-control": "no-store" });
     res.end(JSON.stringify({ relay: !!gsmRelay }));
@@ -293,17 +298,20 @@ const refuse = (socket, status) => socket.end(`HTTP/1.1 ${status}\r\nContent-Len
 
 // An upgrade listener that throws ends the process (an upgrade to "//" did):
 // whatever goes wrong here only drops that connection.
-const proxyGprs = (req, socket, head) => {
+const proxyGateway = (req, socket, head) => {
   try {
     // only reached by a non-WebSocket upgrade on a node without
     // shouldUpgradeCallback (below), which serves those as plain requests
     if (!isWebSocket(req)) return refuse(socket, "400 Bad Request");
-    if (new URL(req.url, "http://x").pathname !== "/gprs") return refuse(socket, "404 Not Found");
+    const path = new URL(req.url, "http://x").pathname;
+    const bt = path === "/bluetooth" && process.env.BT_GW;
+    if (!bt && path !== "/gprs") return refuse(socket, "404 Not Found");
     // another site's page must not use this host's gateway
     if (!sameOrigin(req)) return refuse(socket, "403 Forbidden");
-    const gw = net.connect(Number(gwPort), gwHost, () => {
+    const [host, port] = bt ? bt.split(":") : [gwHost, gwPort];
+    const gw = net.connect(Number(port), host, () => {
       const headers = { ...req.headers, "x-forwarded-for": req.socket.remoteAddress };
-      gw.write(`GET /gprs HTTP/1.1\r\n` +
+      gw.write(`GET ${path} HTTP/1.1\r\n` +
         Object.entries(headers).map(([k, v]) => `${k}: ${v}\r\n`).join("") + "\r\n");
       gw.write(head);
       socket.pipe(gw).pipe(socket);
@@ -428,7 +436,7 @@ const onUpgrade = (req, socket, head) => {
   } catch {
     return socket.destroy();
   }
-  proxyGprs(req, socket, head);
+  proxyGateway(req, socket, head);
 };
 
 // Any other Upgrade (h2c) is ignored, as HTTP/1.1 allows: the request is

@@ -30,6 +30,10 @@ services:
       # browsers reach the gateway through pmb887x-web only
       GPRS_GW_TRUSTED_PROXIES: ${GPRS_GW_TRUSTED_PROXIES:-1}
 
+  pmb887x-bluetooth:
+    environment:
+      BT_TRUSTED_PROXIES: ${BT_TRUSTED_PROXIES:-1}
+
   pmb887x-gsmrelay:
     environment:
       # empty: the page's own https://<lan address>:<port>, as its Host says

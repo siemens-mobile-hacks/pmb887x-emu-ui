@@ -169,7 +169,7 @@ function simValue() {
   const { set, def } = U.S;
   if (set.sim === "none") return "No SIM";
   if (!set.gsm) return "Off";
-  const same = ["mcc", "mnc", "relay", "showNum"].every((k) => set[k] === def[k]);
+  const same = ["mcc", "mnc", "relay", "showNum", "bluetooth"].every((k) => set[k] === def[k]);
   return same ? "Virtual" : "Changed";
 }
 
@@ -227,7 +227,7 @@ const EXPECT = (s) => {
     worksWords(s, card),
     // an own fullflash is never downloaded
     s.ffMode === "own" ? "It boots for about 30 s." : "First start downloads 32–128 MiB, then boots for about 30 s.",
-    "Not emulated yet: camera, vibration, key clicks, SRT, IrDA, Bluetooth, backlight, flashlight, FM radio on the E71, MP3 on the S75.",
+    "Not emulated yet: camera, vibration, key clicks, SRT, IrDA, backlight, flashlight, FM radio on the E71, MP3 on the S75.",
     card ? "To keep your changes outside the memory card, export the flash file." : "To keep your changes, export the flash file.",
   ];
 };
@@ -528,6 +528,8 @@ export function simSections() {
   const { S, s } = U;
   const set = S.set;
   const relay = s.relayAvail;
+  const bt = !s.native;
+  const useNick = bt && set.bluetooth;
   const title = "SIM & network";
   const noSim = set.sim === "none";
   const callsWhy = noSim ? "Needs a virtual SIM" : !set.gsm ? "Needs the GSM network" : null;
@@ -551,9 +553,16 @@ export function simSections() {
       !callsWhy && set.relay ? txt("7777 answers SMS, 300 is an echo call, *100# to check your balance.") : null,
       row({ kind: "check", on: set.showNum, label: "Show my number", line2: showWhy,
         disabled: !!showWhy, onClick: () => change("showNum", !set.showNum) }),
+    ] : null,
+    bt ? row({ kind: "check", on: set.bluetooth, label: "Shared Bluetooth network", test: "shared-bluetooth",
+      line2: "Connects EL71 phones on this site while Bluetooth is on",
+      onClick: () => change("bluetooth", !set.bluetooth) }) : null,
+    relay || useNick ? [
       lab("Nickname (optional):"),
-      settingField("nick", { title, disabled: !!showWhy || !set.showNum, placeholder: "Shown with your number",
+      settingField("nick", { title, disabled: !useNick && (!relay || !!showWhy || !set.showNum),
+        placeholder: useNick ? "Default Bluetooth name" : "Shown with your number",
         filter: nickFilter, aria: "Nickname (optional)" }),
+      useNick ? txt("Other phones see this name unless you set one on the handset.") : null,
     ] : null,
   ];
   return { sim, net };

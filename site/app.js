@@ -19,6 +19,7 @@ import {
 } from "./features/recalc.js";
 import { loadSiemensFW } from "./features/siemensfw.js";
 import { GprsNet } from "./features/gprs-net.js";
+import { Bluetooth } from "./features/bluetooth.js";
 import { GsmRelay, relayOffered, simImsi } from "./features/gsm-relay.js";
 import { Mic } from "./features/mic.js";
 import { wasmEngine, wasmOptions } from "./engine/engine-wasm.js";
@@ -30,7 +31,7 @@ import { esnToOtp0, imeiToOtp1 } from "./features/otp.js";
 import { serialMessages, parseExit, EXIT_MARK, EXIT_HEAD } from "./features/exit-report.js";
 import {
   untar, boardText, readPanel, readBoardName, readAccessories,
-  boardCpu, gsmBoardHasRadio, boardHasDisplay, boardHasSimSlot, boardHasSdSlot, boardStartups, boardRtcLocal,
+  boardCpu, boardHasBluetooth, gsmBoardHasRadio, boardHasDisplay, boardHasSimSlot, boardHasSdSlot, boardStartups, boardRtcLocal,
   boardKeys, boardFlashSize, FLASH_MIN,
 } from "./features/boards.js";
 import { customBoards, checkCustomBoard, customLabel, customBase, CUSTOM_MAX } from "./features/customboards.js";
@@ -134,6 +135,7 @@ let emu = null;          // the last run's engine (engine-wasm.js, engine-native
 let running = false;     // a guest is live (the engine outlives it)
 let gprsNet = null;      // the GSM cell's IP side (gprs-net.js) while it runs
 let runGsm = false;      // the run has the GSM cell
+let bluetooth = null;
 let gsmRelay = null;     // the cell's link to the virtual network's relay (gsm-relay.js)
 let relayAvail = false;  // does this server pipe /gsmrelay to a relay?
 let relayRun = false;    // does this run's cell have the relay chardev?
@@ -1355,6 +1357,7 @@ async function boot({ restart = false } = {}) {
   // [[".cfi-efa", bytes], ...] — filled below, checked again after the boot
   let sidecarBytes = [];
   let gsm = false;
+  let bt = false;
 
   try {
     // Boot source: the preset read back from the browser cache, or the
@@ -1566,6 +1569,8 @@ async function boot({ restart = false } = {}) {
     // the card is a device of its own, plugged into the board's empty
     // "iso7816-slot"; a board without one runs with no SIM
     const simSlot = boardHasSimSlot(device);
+    // Bluetooth has its own gateway and works even without a SIM.
+    bt = !NATIVE && bootSettings.bluetooth && boardHasBluetooth(device);
     // Virtual network (doc/web/gsm-relay.md): the cell's SMS, calls and USSD
     // go to the server's relay, which knows the phone by its IMSI's last
     // digits: each page gets an IMSI of its own (gsm-relay.js simImsi)
@@ -1601,6 +1606,7 @@ async function boot({ restart = false } = {}) {
       ...rtcArgs,
       "-machine", gsm ? "pmb887x,gsm-network=gsm0" : "pmb887x",
       ...gsmArgs,
+      ...(bt ? own.bluetooth : []),
       // always writable: the image is this run's copy (in MEMFS, or the run
       // directory natively), so the firmware's writes only ever touch it —
       // and "Export flash" hands that copy back
@@ -1708,6 +1714,12 @@ async function boot({ restart = false } = {}) {
     window.__gprsNet = gprsNet; // debugging and tools/checks/gprscheck.mjs --web
     gprsNet.start();
     renderGprs();
+  }
+  if (bt && emu.btReady) {
+    const run = emu;
+    bluetooth = new Bluetooth(run, () => liveEmu() === run, { nickname: () => bootSettings.nick });
+    window.__bluetooth = bluetooth;
+    bluetooth.start();
   }
   // a dist built before the wasm-gsm chardev existed has no relay
   if (relayRun && emu.relayReady) {
@@ -1843,6 +1855,8 @@ function onGuestExit(code) {
   gprsNet?.stop();
   gprsNet = null;
   window.__gprsNet = null;
+  bluetooth?.stop();
+  bluetooth = window.__bluetooth = null;
   gsmRelay?.stop();
   gsmRelay = null;
   window.__gsmRelay = null;
