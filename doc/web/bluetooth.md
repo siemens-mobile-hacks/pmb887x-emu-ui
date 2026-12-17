@@ -1,6 +1,6 @@
 # Shared Bluetooth Classic
 
-Every supported web phone on the same gateway is within Bluetooth range of every other one. The EL71 and EL71 32 MiB boards currently include the BRF6150. GSM and Bluetooth can run independently or together. The browser needs no physical Bluetooth adapter.
+Every supported web phone on the same gateway is within Bluetooth range of every other one. The boards on the bsp's SG2 includes (x75 and elka: the EL71, EL71 32 MiB, S75, C81, E71, M72, M81, S68, CL61 and SL75) currently include the BRF6150; the EL71 is the one the checks drive. GSM and Bluetooth can run independently or together. The browser needs no physical Bluetooth adapter.
 
 ## Try it locally
 

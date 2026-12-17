@@ -261,8 +261,10 @@ test("boardFlashSize on the bsp's boards: the presets' sizes", { skip: !existsSy
   };
   walk("");
   load(files);
+  // the bsp wires the BRF6150 in its SG2 includes (x75, elka), not per board
   assert.equal(boardHasBluetooth("siemens-el71_32m"), true);
-  assert.equal(boardHasBluetooth("siemens-s75"), false);
+  assert.equal(boardHasBluetooth("siemens-s75"), true);
+  assert.equal(boardHasBluetooth("siemens-sl65"), false);
   for (const [dev, mib] of [["siemens-cx70", 32], ["siemens-sl65", 32], ["siemens-s75", 64], ["siemens-el71", 64],
     ["siemens-c81", 64], ["siemens-s66", 32], ["lg-ke800", 128], ["lg-ke970", 128]]) {
     assert.equal(boardFlashSize(dev), mib << 20, dev);
